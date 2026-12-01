@@ -99,7 +99,11 @@ def build_filters(db: Session, q: TenderQuery, user_id: int | None = None, inclu
     if q.emd_min is not None:
         f.append(Tender.emd >= q.emd_min)
     if q.emd_max is not None:
-        f.append(Tender.emd <= q.emd_max)
+        f.append(Tender.emd <= q.emd_max)  # includes bids that need no EMD (stored as 0)
+    if q.emd_required == "no":
+        f.append(Tender.emd == 0)
+    elif q.emd_required == "yes":
+        f.append(Tender.emd > 0)
     if q.published_from:
         f.append(Tender.published_date >= datetime.combine(q.published_from, datetime.min.time()))
     if q.published_to:

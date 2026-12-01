@@ -39,11 +39,20 @@ function readFilters(sp: URLSearchParams, preset: SearchPreset) {
   if (sp.get("portal")) f.portals = [sp.get("portal")];
   if (sp.get("category")) f.categories = [sp.get("category")];
   if (sp.get("state")) f.states = [sp.get("state")];
-  for (const k of ["value_min", "value_max", "emd_max", "closing_within_days"]) if (sp.get(k)) f[k] = Number(sp.get(k));
+  for (const k of ["value_min", "value_max", "emd_min", "emd_max", "closing_within_days"]) if (sp.get(k)) f[k] = Number(sp.get(k));
+  if (sp.get("emd_required") === "yes" || sp.get("emd_required") === "no") f.emd_required = sp.get("emd_required");
   for (const k of ["published_from", "published_to", "closing_from", "closing_to"]) if (sp.get(k)) f[k] = sp.get(k);
   if (sp.get("search_boq") === "1") f.search_boq = true;
   if (!f.statuses && preset.defaultStatuses && !sp.has("all")) f.statuses = preset.defaultStatuses;
   return f;
+}
+
+/** EMD box value in rupees: accepts "50000", "50,000", "0.5 lakh" / "2L" / "1 cr"; empty → filter off. */
+function emdRupees(raw: string): string | null {
+  const m = raw.trim().toLowerCase().replace(/[₹,\s]/g, "").match(/^(\d+(?:\.\d+)?)(l|lakh|lac|lakhs|k|cr|crore)?$/);
+  if (!m) return null;
+  const mult = m[2]?.startsWith("l") ? 1e5 : m[2] === "k" ? 1e3 : m[2]?.startsWith("c") ? 1e7 : 1;
+  return String(Math.round(Number(m[1]) * mult));
 }
 
 function FacetGroup({ title, items, selected, onToggle, labels, limit = 8 }: {
@@ -145,7 +154,7 @@ export function TenderSearch({ preset }: { preset: SearchPreset }) {
     setBusy(true);
     const pq = data?.query || {};
     const criteria: Record<string, any> = { keywords: pq.any_of || [], negative_keywords: pq.exclude || [] };
-    for (const k of ["states", "cities", "portals", "categories", "procurement_types", "value_min", "value_max", "organisations"]) if (pq[k] && (!Array.isArray(pq[k]) || pq[k].length)) criteria[k] = pq[k];
+    for (const k of ["states", "cities", "portals", "categories", "procurement_types", "value_min", "value_max", "emd_min", "emd_max", "emd_required", "organisations"]) if (pq[k] && (!Array.isArray(pq[k]) || pq[k].length)) criteria[k] = pq[k];
     if (preset.scope) criteria.scope = preset.scope;
     try { await api("/api/alerts", { body: { name: name || data?.description || "My alert", criteria, frequency: freq } }); toast("Alert created — manage it under Alerts"); setAlertOpen(false); }
     catch (e) { toast(errorText(e), "error"); } finally { setBusy(false); }
@@ -190,8 +199,19 @@ export function TenderSearch({ preset }: { preset: SearchPreset }) {
           <Input inputMode="decimal" placeholder="Min" aria-label="Minimum value in lakh" defaultValue={filters.value_min ? Number(filters.value_min) / 1e5 : ""} onBlur={(e) => setOne("value_min", e.target.value ? String(Number(e.target.value) * 1e5) : null)} className="h-8 text-xs" />
           <Input inputMode="decimal" placeholder="Max" aria-label="Maximum value in lakh" defaultValue={filters.value_max ? Number(filters.value_max) / 1e5 : ""} onBlur={(e) => setOne("value_max", e.target.value ? String(Number(e.target.value) * 1e5) : null)} className="h-8 text-xs" />
         </div>
-        <span className="mt-2.5 block text-[13px] font-semibold">Maximum EMD (₹ lakh)</span>
-        <Input inputMode="decimal" placeholder="Any" aria-label="Maximum EMD in lakh" defaultValue={filters.emd_max ? Number(filters.emd_max) / 1e5 : ""} onBlur={(e) => setOne("emd_max", e.target.value ? String(Number(e.target.value) * 1e5) : null)} className="mt-1.5 h-8 text-xs" />
+      </div>
+      <div className="border-b py-3">
+        <span className="text-[13px] font-semibold">EMD (bid security)</span>
+        <Select value={(filters.emd_required as string) || ""} onChange={(e) => { const v = e.target.value; setParams((p) => { if (v) p.set("emd_required", v); else p.delete("emd_required"); if (v === "no") { p.delete("emd_min"); p.delete("emd_max"); } }); }} className="mt-1.5 h-8 w-full text-xs" aria-label="EMD requirement">
+          <option value="">Any EMD</option>
+          <option value="no">No EMD required</option>
+          <option value="yes">EMD required</option>
+        </Select>
+        <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+          <Input key={`emd-min-${filters.emd_min ?? ""}`} inputMode="numeric" placeholder="Min ₹" aria-label="Minimum EMD in rupees" disabled={filters.emd_required === "no"} defaultValue={filters.emd_min ?? ""} onBlur={(e) => setOne("emd_min", emdRupees(e.target.value))} className="h-8 text-xs" />
+          <Input key={`emd-max-${filters.emd_max ?? ""}`} inputMode="numeric" placeholder="Max ₹" aria-label="Maximum EMD in rupees" disabled={filters.emd_required === "no"} defaultValue={filters.emd_max ?? ""} onBlur={(e) => setOne("emd_max", emdRupees(e.target.value))} className="h-8 text-xs" />
+        </div>
+        <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">EMD is read from each GeM bid document; bids not read yet are left out when an EMD filter is on.</p>
       </div>
       {preset.globalOptions ? (
         <>

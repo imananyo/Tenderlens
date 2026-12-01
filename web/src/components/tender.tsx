@@ -85,7 +85,7 @@ export function TenderCard({ t, onReject }: { t: Tender; onReject?: (id: number)
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t pt-3">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
           <span className="text-[15px] font-semibold num" title="Estimated value">{t.currency === "INR" ? inr(t.estimated_value) : money(t.estimated_value, t.currency)}</span>
-          {t.emd ? <span className="text-[13px] text-muted-foreground num">EMD {inr(t.emd)}</span> : null}
+          {t.emd ? <span className="text-[13px] text-muted-foreground num">EMD {inr(t.emd)}</span> : t.emd === 0 ? <span className="text-[13px] text-muted-foreground">No EMD</span> : null}
           <ClosingChip iso={t.closing_date} />
           {t.l1?.price && (
             <span className="inline-flex items-center gap-1 text-[13px] num"><Trophy className="h-3.5 w-3.5 text-amber-500" /> L1 {inr(t.l1.price)} · <Link href={`/companies/${t.l1.bidder.id}`} className="link">{t.l1.bidder.name}</Link></span>

@@ -81,7 +81,8 @@ class Tender(TimestampMixin, Base):
     form_of_contract: Mapped[str | None] = mapped_column(String(60))
     estimated_value: Mapped[float | None] = mapped_column(Float, index=True)
     currency: Mapped[str] = mapped_column(String(8), default="INR")
-    emd: Mapped[float | None] = mapped_column(Float)
+    emd: Mapped[float | None] = mapped_column(Float, index=True)  # 0 = bid says no EMD required
+    emd_checked_at: Mapped[datetime | None] = mapped_column(DateTime)  # when the bid document was read for EMD
     tender_fee: Mapped[float | None] = mapped_column(Float)
     published_date: Mapped[datetime | None] = mapped_column(DateTime)
     closing_date: Mapped[datetime | None] = mapped_column(DateTime)

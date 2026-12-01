@@ -100,7 +100,7 @@ export default function TenderDetail() {
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
-        {[["Estimated value", fmtMoney(t.estimated_value)], ["EMD", t.emd ? inr(t.emd) : "Refer docs"], ["Tender fee", t.tender_fee != null ? inr(t.tender_fee, { fallback: "—" }) : "Refer docs"],
+        {[["Estimated value", fmtMoney(t.estimated_value)], ["EMD", t.emd ? inr(t.emd) : t.emd === 0 ? "Not required" : "Refer docs"], ["Tender fee", t.tender_fee != null ? inr(t.tender_fee, { fallback: "—" }) : "Refer docs"],
           ["Closing", <ClosingChip key="c" iso={t.closing_date} />], ["L1 price", res?.bids?.[0]?.quoted_price ? inr(res.bids[0].quoted_price) : "—"]].map(([l, v]) => (
           <Card key={l as string} className="px-3 py-2.5"><div className="label">{l}</div><div className="mt-1 text-[15px] font-semibold num">{v}</div></Card>
         ))}

@@ -108,6 +108,16 @@ def gem_results(max_results: int = 1200, days_back: int = 120) -> dict:
             db.close()
 
 
+def gem_emd(max_bids: int = 1000) -> dict:
+    """Read EMD from the bid PDFs of open GeM bids not checked yet (GeM's listing has no EMD field)."""
+    from app.services.emd import fill_gem_emd
+
+    with source_lock("gem_emd") as ok:
+        if not ok:
+            return {"skipped": "another GeM EMD run holds the lock"}
+        return fill_gem_emd(max_bids=max_bids)
+
+
 IMPORT_TYPES = {".csv", ".xlsx", ".xls", ".html", ".htm"}
 
 
@@ -259,6 +269,8 @@ def start_scheduler() -> None:
                     next_run_time=_ist_now() + timedelta(minutes=2 + n), max_instances=1, coalesce=True)
     if "gem" in connectors() and connectors()["gem"].info.enabled:
         sch.add_job(gem_reconcile, CronTrigger(hour=1, minute=30), id="gem-reconcile", max_instances=1, coalesce=True)
+        sch.add_job(gem_emd, "interval", minutes=60, id="gem-emd", next_run_time=_ist_now() + timedelta(minutes=5),
+                    max_instances=1, coalesce=True)
     sch.add_job(import_inbox, "interval", minutes=10, id="import-inbox", next_run_time=_ist_now() + timedelta(minutes=1),
                 max_instances=1, coalesce=True)
     sch.add_job(daily_alerts, CronTrigger(hour=s.daily_alert_hour_ist, minute=0), id="daily-alerts", max_instances=1, coalesce=True)

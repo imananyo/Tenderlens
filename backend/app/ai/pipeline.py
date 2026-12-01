@@ -325,6 +325,13 @@ def _run(db: Session, rep: AnalysisReport, llm_override: str | None) -> None:
     # attachments that could not be fetched automatically (set when the bundle was downloaded) survive re-analysis
     report["pending_manual_documents"] = (rep.report or {}).get("pending_manual_documents", [])
     rep.report = report
+    # GeM listings carry no EMD: keep what the bid form says on the tender so the EMD filter can use it
+    if tender is not None and tender.emd is None:
+        emd_f = ex.best(fields, "emd")
+        if emd_f and emd_f.method == "gem_form" and emd_f.normalized is not None:
+            tender.emd, tender.emd_checked_at = float(emd_f.normalized), utcnow()
+        elif any(f.field == "emd_required" and f.method == "gem_form" for f in bid_facts):
+            tender.emd, tender.emd_checked_at = 0.0, utcnow()
     db.commit()
     _progress(db, rep, "report", "done", f"{len(report['eligibility'])} eligibility items, {len(report['documents'])} documents, {len(report['risks'])} risks")
 

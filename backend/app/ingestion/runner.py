@@ -138,7 +138,8 @@ def _apply_fields(row: Tender, t: TenderIn, caches: Caches) -> None:
     row.form_of_contract = t.form_of_contract
     row.estimated_value = t.estimated_value
     row.currency = t.currency
-    row.emd = t.emd
+    if t.emd is not None or row.emd_checked_at is None:
+        row.emd = t.emd  # listings without EMD (GeM) must not wipe the amount read from the bid document
     row.tender_fee = t.tender_fee
     row.published_date = t.published_date
     row.closing_date = t.closing_date

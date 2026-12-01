@@ -78,6 +78,7 @@ class TenderQuery(BaseModel):
     value_max: float | None = None
     emd_min: float | None = None
     emd_max: float | None = None
+    emd_required: str | None = None  # "yes" = EMD payable, "no" = bid needs no EMD
     published_from: date | None = None
     published_to: date | None = None
     closing_from: date | None = None
@@ -119,6 +120,14 @@ class TenderQuery(BaseModel):
             bits.append(f"value ≥ {fmt_value(self.value_min)}")
         if self.value_max is not None:
             bits.append(f"value ≤ {fmt_value(self.value_max)}")
+        if self.emd_required == "no":
+            bits.append("no EMD")
+        elif self.emd_required == "yes":
+            bits.append("EMD required")
+        if self.emd_min is not None:
+            bits.append(f"EMD ≥ ₹{self.emd_min:,.0f}")
+        if self.emd_max is not None:
+            bits.append(f"EMD ≤ ₹{self.emd_max:,.0f}")
         if self.closing_within_days is not None:
             bits.append(f"closing within {self.closing_within_days} days")
         return "; ".join(bits) or "all tenders"
@@ -157,6 +166,20 @@ def parse(text: str, base: TenderQuery | None = None, today: date | None = None)
         if m:
             q.tender_id = m.group(0).upper()
             t = t2
+
+    # EMD (before negatives and value ranges, so "without EMD" / "EMD under 50000" are not read as those)
+    m, t = _take(r"\b(?:no|without|nil|zero)\s+emd\b|\bemd\s+(?:not\s+required|exempt(?:ed)?|nil|free)\b|\bemd[- ]free\b", t)
+    if m:
+        q.emd_required = "no"
+    m, t = _take(rf"\bemd\s+(?:<=?|less than|below|under|upto|up to|max(?:imum)?|within)\s*(?:rs\.?|₹|inr)?\s*{NUM}", t)
+    if m:
+        q.emd_max = to_amount(m.group(1), m.group(2))
+    m, t = _take(rf"\bemd\s+(?:>=?|more than|above|over|at least|min(?:imum)?)\s*(?:rs\.?|₹|inr)?\s*{NUM}", t)
+    if m:
+        q.emd_min = to_amount(m.group(1), m.group(2))
+    m, t = _take(r"\b(?:with\s+emd|emd\s+required)\b", t)
+    if m and q.emd_required is None:
+        q.emd_required = "yes"
 
     # negatives: -word, -"two words", not word, excluding word(s), except word
     for m in re.finditer(r'(?:^|\s)-"([^"]+)"', text or ""):

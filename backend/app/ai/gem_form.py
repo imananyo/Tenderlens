@@ -117,12 +117,16 @@ def extract_gem(pages: list[PageRef]) -> dict[str, list[Finding]]:
     if m:
         v = float(m.group(1).replace(",", ""))
         add("fields", "estimated_value", "Estimated bid value", f"₹{v:,.0f}", m, ref, normalized=v, unit="inr")
-    m, ref = find(r"EMD Amount\s+([\d,]+(?:\.\d+)?)")
+    emd_pat = r"EMD Amount\s*(?:\(In INR\))?\s+([\d,]+(?:\.\d+)?)"
+    m, ref = find(emd_pat)
     if m:
-        v = float(m.group(1).replace(",", ""))
-        add("fields", "emd", "EMD / bid security", f"₹{v:,.0f}", m, ref, normalized=v, unit="inr")
+        # Group-wise bids list one "EMD Amount (In INR)" per group: the total is the EMD for bidding every group.
+        amounts = [float(x.replace(",", "")) for p in pages for x in re.findall(emd_pat, clean_page(p.text), re.I)]
+        v = sum(amounts) if len(amounts) > 1 else float(m.group(1).replace(",", ""))
+        label = f"₹{v:,.0f}" + (f" (total of {len(amounts)} groups)" if len(amounts) > 1 else "")
+        add("fields", "emd", "EMD / bid security", label, m, ref, normalized=v, unit="inr")
     else:
-        m, ref = find(r"EMD Required\s+(No)\b")
+        m, ref = find(r"EMD\s+(?:Detail\s+)?Required\s+(No)\b")
         if m:
             add("facts", "emd_required", "EMD required", "No", m, ref)
     m, ref = find(r"ePBG Percentage\s*\(?%?\)?\s+(\d+(?:\.\d+)?)")
