@@ -63,7 +63,9 @@ def fill_gem_emd(max_bids: int = 1000, delay: float = 1.5, client: httpx.Client 
     try:
         rows = db.execute(
             select(Tender.id, Tender.source_url).join(Portal, Portal.id == Tender.portal_id)
+            # bids only: reverse-auction documents (showradocumentPdf) never state EMD — it belongs to the parent bid
             .where(Portal.code == "gem", Tender.status == "active", Tender.emd_checked_at.is_(None),
+                   Tender.source_url.like("%/showbidDocument/%"),
                    Tender.closing_date >= ist_now())
             .order_by(Tender.published_date.desc().nulls_last()).limit(max_bids)
         ).all()
