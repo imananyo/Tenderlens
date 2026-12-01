@@ -1,0 +1,49 @@
+# Full production-like stack: PostgreSQL + Redis + API + Celery worker/beat + web.
+# Usage: cp .env.example .env  (edit secrets)  &&  docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tenderlens
+      POSTGRES_USER: tenderlens
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tenderlens}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U tenderlens"], interval: 5s, retries: 20 }
+
+  redis:
+    image: redis:7-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+
+  api: &api
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://tenderlens:${POSTGRES_PASSWORD:-tenderlens}@db:5432/tenderlens
+      REDIS_URL: redis://redis:6379/0
+      TASK_BACKEND: celery
+      SCHEDULER_ENABLED: "false"
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    volumes: [appdata:/data]
+    depends_on: { db: { condition: service_healthy }, redis: { condition: service_healthy } }
+    ports: ["8410:8410"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+  worker:
+    <<: *api
+    command: celery -A app.worker.celery_app worker -l info --concurrency 2
+    ports: []
+
+  beat:
+    <<: *api
+    command: celery -A app.worker.celery_app beat -l info --schedule /data/celerybeat-schedule
+    ports: []
+
+  web:
+    build: { context: ./web, args: { BACKEND_URL: "http://api:8410" } }
+    environment: { BACKEND_URL: "http://api:8410" }
+    depends_on: [api]
+    ports: ["3410:3410"]
+
+volumes:
+  pgdata:
+  appdata:

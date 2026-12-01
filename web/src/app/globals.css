@@ -1,0 +1,61 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 216 33% 98%;
+    --foreground: 218 45% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 218 45% 12%;
+    --primary: 215 67% 22%;
+    --primary-foreground: 0 0% 100%;
+    --accent: 221 83% 53%;
+    --accent-foreground: 0 0% 100%;
+    --muted: 216 33% 95%;
+    --muted-foreground: 215 18% 43%;
+    --border: 216 28% 91%;
+    --input: 216 28% 86%;
+    --ring: 221 83% 53%;
+    --destructive: 0 72% 51%;
+    /* data-viz (validated categorical slots 1-4, sequential blue ramp) */
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-other: #9aa5b5;
+    --seq-0: #eef3fa; --seq-1: #cce3fd; --seq-2: #9dc8f7; --seq-3: #6aabf1; --seq-4: #338ced; --seq-5: #2370cd; --seq-6: #1757ac; --seq-7: #0e3d7e;
+    --chart-ink: #5b6b82; --chart-grid: #e8edf4;
+  }
+  .dark {
+    --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --series-4: #d28e05; --series-other: #5f6b7d;
+    --seq-0: #1a2436; --seq-1: #0e3d7e; --seq-2: #1757ac; --seq-3: #2370cd; --seq-4: #338ced; --seq-5: #6aabf1; --seq-6: #9dc8f7; --seq-7: #cce3fd;
+    --chart-ink: #93a3bc; --chart-grid: #22304a;
+    --background: 222 47% 8%;
+    --foreground: 214 32% 91%;
+    --card: 222 41% 12%;
+    --card-foreground: 214 32% 91%;
+    --primary: 217 100% 78%;
+    --primary-foreground: 222 47% 10%;
+    --accent: 217 91% 60%;
+    --accent-foreground: 0 0% 100%;
+    --muted: 222 35% 16%;
+    --muted-foreground: 215 20% 65%;
+    --border: 220 37% 21%;
+    --input: 220 30% 28%;
+    --ring: 217 91% 60%;
+    --destructive: 0 62% 55%;
+  }
+  * { @apply border-border; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-background text-foreground antialiased; font-feature-settings: "cv11", "ss01"; }
+  .num { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+  .page { @apply mx-auto w-full max-w-[1400px] px-4 py-6 md:px-6; }
+  .h1 { @apply text-2xl font-semibold tracking-tight text-foreground md:text-[28px]; }
+  .h2 { @apply text-lg font-semibold tracking-tight; }
+  .label { @apply text-xs font-medium uppercase tracking-wide text-muted-foreground; }
+  .link { @apply text-accent hover:underline underline-offset-2; }
+  .prose-chat p { @apply my-1.5; }
+  .prose-chat ul { @apply my-1.5 list-disc pl-5; }
+  .prose-chat a { @apply text-accent underline-offset-2 hover:underline; }
+  .prose-chat strong { @apply font-semibold; }
+}
