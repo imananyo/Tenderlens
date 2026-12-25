@@ -14,7 +14,7 @@ Double-click **`Start Tenderlens.cmd`** (first run installs dependencies and bui
 - API docs (OpenAPI): http://127.0.0.1:8410/docs
 - Data, uploads, email outbox and logs: `%LOCALAPPDATA%\Tenderlens\`
 
-Local mode uses SQLite and an in-process scheduler because Docker, PostgreSQL and Redis are not installed on this machine. The production stack runs with `docker compose up --build` (PostgreSQL 16, Redis, API, Celery worker and beat, web) — see `docker-compose.yml` and `.env.example`.
+Local mode runs an in-process scheduler (APScheduler). A fresh clone uses SQLite; set `DATABASE_URL` in `.env` to use PostgreSQL, which is what the main install runs on (`scripts\postgres.ps1` manages a portable, per-user PostgreSQL 17). A Docker stack (PostgreSQL, Redis, API, Celery worker and beat, web) is defined in `docker-compose.yml` but has not been run yet. See `docs/DEPLOY.md`.
 
 ## AI
 
@@ -27,19 +27,30 @@ Local mode uses SQLite and an in-process scheduler because Docker, PostgreSQL an
 
 Extraction is rule-based first and always cited. AI-extracted items are kept only if their quote is actually on the cited page. Eligibility verdicts are computed by code, not the model.
 
-OCR for scanned PDFs needs Tesseract (`winget install UB-Mannheim.TesseractOCR`, or set `TESSERACT_CMD`). Without it, scanned pages are reported in the analysis warnings.
+Scanned PDFs are read with Tesseract if it is installed, otherwise with RapidOCR, which is installed with the Python requirements. OCR on a CPU takes several seconds per page.
+
+GeM bid documents have their own form parser. Links to buyer attachments (terms, specifications, scope of work) are followed where the host's robots.txt allows it; the rest are listed for manual download.
 
 ## Data
 
-- **Verified**: World Bank procurement notices via the official public API (scheduled every 6 h).
-- **Unverified import**: CSV/Excel files uploaded in Admin → Import & jobs.
-- **Demo data**: about 3,150 fictional tenders with bids and BOQs, so the analytics have something to show. They are always badged, excluded from alerts unless opted in, and link to `demo.tenderlens.invalid`.
-- GeM, CPPP, state portals, UNGM and ADB connectors are registered but **disabled**: their search pages are CAPTCHA- or login-protected, or blocked automated requests (HTTP 403). We do not bypass these. See Admin → Data sources.
+The main install holds 55,696 tenders collected from official public sources (count taken from its database in December 2026, last updated 4 December): 54,105 from GeM and 1,591 from the World Bank. A fresh clone starts empty and fills as the connectors run.
+
+| Source | Status |
+|---|---|
+| Government e-Marketplace (GeM) bids | Live. Public All Bids listing, read hourly, with a full re-read each night for extensions and cancellations |
+| GeM results | Live. Public result pages: bidders, offered prices, L1 rank and awards |
+| World Bank procurement notices | Live. Official public API, every 6 hours |
+| CPPP and state portals on the NIC GePNIC platform (29) | Connector written for the public "Latest Active Tenders" listing, not yet verified live: the portals were down for maintenance when it was built. No records from these yet |
+| CSV, Excel and saved portal pages | Import in Admin → Import & jobs. Rows are marked unverified |
+| IREPS, Maharashtra | Off: robots.txt disallows crawling |
+| UNGM, ADB | Off: automated requests returned HTTP 403 |
+
+Tenderlens does not bypass CAPTCHAs, logins or bot protection, and it checks robots.txt for GeM and the NIC portals on every run. Synthetic tenders exist only as test fixtures (`SEED_DEMO_DATA=false` by default).
 
 ## Tests
 
 ```
-cd backend && %LOCALAPPDATA%\Tenderlens\venv\Scripts\python -m pytest -q      # 39 API/service/pipeline tests
+cd backend && %LOCALAPPDATA%\Tenderlens\venv\Scripts\python -m pytest -q      # 77 API/service/pipeline tests
 cd web && npx vitest run                                                       # unit tests
 cd web && npx playwright test                                                  # 9 end-to-end flows on an isolated :8420/:3420 instance
 ```
@@ -51,5 +62,6 @@ backend/app/   core (config, db, auth, deps) · models · api (routers) · servi
                ai (llm providers, embeddings, extract, extractors, pipeline, readiness, rag, assistant) · ingestion (framework, runner, connectors)
                worker (jobs, APScheduler fallback, Celery) · payments (sandbox gateway)
 backend/alembic/  migrations          web/src/   Next.js app router pages, components, typed API client
-docs/          REFERENCE_ANALYSIS · FEATURE_SPECIFICATION · UI_UX_SPECIFICATION · SYSTEM_ARCHITECTURE · FEATURE_STATUS
+docs/          REFERENCE_ANALYSIS · FEATURE_SPECIFICATION · UI_UX_SPECIFICATION · SYSTEM_ARCHITECTURE · DEPLOY
+               FEATURE_STATUS (snapshot from 2026-11-28; this README is newer)
 ```
